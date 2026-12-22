@@ -12,11 +12,10 @@ x-runtime: &runtime
   # Defined on `bootstrap` only: all services share the one image tag, so a
   # single build serves control and autodeploy too.
   image: local/ansible-control:1
+  # A plain list (rather than the {path, required} form) so Compose v1 and older
+  # v2 also accept this file. ./bootstrap.sh or 'make init' creates .env.
   env_file:
-    # the {path, required} form needs Compose v2.24+; use `env_file: [.env]`
-    # on older Compose and run `make init` first so the file exists
-    - path: .env
-      required: false
+    - .env
   environment:
     ANSIBLE_CONFIG: /workspace/repo/ansible/ansible.cfg
     # host keys for ansible.netcommon.network_cli (paramiko transport reads this,

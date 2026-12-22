@@ -29,10 +29,14 @@
       changed_when: false
 
     - name: Trim old captures, keep the newest {{ backup_keep }}
-      ansible.builtin.shell: |
-        set -eu
-        cd {{ device_backup_dir }}
-        ls -1t running-*.cfg 2>/dev/null | tail -n +{{ (backup_keep | int) + 1 }} | xargs -r rm -f
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          cd {{ device_backup_dir }}
+          files=$(ls -1t running-*.cfg 2>/dev/null || true)
+          [ -n "$files" ] || exit 0
+          printf '%s\n' "$files" | tail -n +{{ (backup_keep | int) + 1 }} | xargs -r rm -f
+        pipefail: true
       delegate_to: localhost
       become: false
       changed_when: false

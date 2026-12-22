@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not do what the README says
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anything that helps reproduce it is worth more than a theory about the cause.
+        Redact hostnames, IPs and any credential before pasting.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      placeholder: Expected `make push` to deploy within POLL_INTERVAL; nothing ran.
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations: { required: true }
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Output that matters
+      description: |
+        Paste these, redacted:
+        `make status`, `docker compose logs --tail=50 autodeploy`,
+        `cat` of `.deploy/status.json`, and `make poll` while you trigger the change.
+      render: text
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: from `docker --version`, `docker compose version`, `git --version`, `uname -a`
+      placeholder: Docker 27.1.1, Compose v2.29.7, git 2.45, Ubuntu 24.04
+    validations: { required: true }
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How are you running it
+      options: [named content volume (default), bind-mounted repo (override file), only 'make shell', CI]
+  - type: textarea
+    id: env
+    attributes:
+      label: Relevant .env values
+      description: AUTO_DEPLOY, CHECK_MODE, POLL_INTERVAL, DEPLOY_PATHS, INVENTORY. Redact GIT_REPO's credentials.
+      render: text

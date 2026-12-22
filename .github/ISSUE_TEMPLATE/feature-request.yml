@@ -1,0 +1,46 @@
+name: Feature request
+description: A capability the control node does not have today
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell me the situation you are in, not just the feature. Half of the good
+        ideas here came from someone describing a constraint I had not thought of.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The situation and the friction
+      placeholder: I run one control node per site; today I edit .env by hand on each host, which drifts.
+    validations: { required: true }
+  - type: textarea
+    id: want
+    attributes:
+      label: What you would like to happen
+    validations: { required: true }
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do instead today
+      description: A workaround is useful information - it tells me how much this hurts.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part
+      options:
+        - the git watcher / deploy hook
+        - inventory and variables
+        - network devices
+        - secrets and vault
+        - image, collections, build
+        - Makefile and operator experience
+        - docs
+    validations: { required: true }
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Are you sending a pull request?
+      options:
+        - label: I will try to implement it and open a PR
+        - label: I can test a branch if you build it
+        - label: I am just filing the idea

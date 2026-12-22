@@ -1,0 +1,31 @@
+# Who has to review a change. These rules only take effect once branch
+# protection is enabled on main:
+#   gh api -X PATCH repos/OWNER/ansible_docker/branches/main/protection \
+#     -H "Accept: application/vnd.github+json" \
+#     -f required_status_checks[strict]=true \
+#     -f required_status_checks[contexts][]=content \
+#     -f required_status_checks[contexts][]=watcher \
+#     -f required_status_checks[contexts][]=image \
+#     -f required_pull_request_reviews[required_approving_review_count]=1 \
+#     -f enforce_admins=true
+#
+# The runtime is where a bad change stops being cosmetic and starts being an
+# outage: the deploy loop, the image, and the config the loop reads.
+
+/bootstrap.sh               @azrulasree
+/Dockerfile                 @azrulasree
+/docker-compose.yml         @azrulasree
+/docker-compose.override.example.yml @azrulasree
+/Makefile                   @azrulasree
+/.env.example               @azrulasree
+/.ansible-lint              @azrulasree
+/scripts/                   @azrulasree
+/tests/                     @azrulasree
+/.github/workflows/         @azrulasree
+/ansible/ansible.cfg        @azrulasree
+/ansible/requirements.yml   @azrulasree
+/ansible/inventory/         @azrulasree
+
+# Everything else (playbooks, roles, docs) is open for community pull requests.
+# Uncomment to require review everywhere:
+# * @azrulasree

@@ -1,8 +1,43 @@
 # Ansible control node in Docker, with push-to-deploy
 
+[![ci](https://github.com/azrulasree/ansible_docker/actions/workflows/ci.yml/badge.svg)](https://github.com/azrulasree/ansible_docker/actions/workflows/ci.yml)
+![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+
 An Ansible control node that lives in a container, keeps its playbooks in git, and
 redeploys itself within seconds of a push. Nothing about the tooling changes when
 your content changes, so **deploys never need an image rebuild**.
+
+## Try it in one command
+
+```bash
+git clone https://github.com/azrulasree/ansible_docker.git
+cd ansible_docker
+./bootstrap.sh
+```
+
+**Docker is the only prerequisite.** No Ansible, no Python, no pip, not even `make`:
+the script builds the image, starts the containers and runs a playbook inside the
+container to prove it works. If Docker is missing it says how to get it
+(`--install-docker`) instead of failing somewhere confusing. Then:
+
+```bash
+make status   # last deploy, its result, container health
+make shell    # the control node itself
+make help     # everything else, explained
+```
+
+## What this repo is, and what it is not
+
+It is the **control-node tooling plus a worked example**: the image, the
+poll-and-deploy loop, a sample inventory for Linux and network devices, and the
+tests that prove the loop still behaves. Your own inventories and playbooks come
+later - point `GIT_REPO` in `.env` at a repo that holds them.
+
+The boundary that matters, doubly so in a public repo: **whoever can push to the
+branch a control node polls can run code on every host in that node's inventory.**
+That is inherent to GitOps, not a quirk of these scripts. Keep the tooling public,
+keep real inventories in a private repo on a protected branch, and read
+[SECURITY.md](SECURITY.md).
 
 ```
    your laptop / editor                    Linux server you control
@@ -33,7 +68,13 @@ Three containers from one image:
 ## 1. Bring it up on the server
 
 ```bash
-git clone <your-git> ansible-control && cd ansible-control
+git clone https://github.com/azrulasree/ansible_docker.git && cd ansible_docker
+./bootstrap.sh            # .env + build + up + self-test, in one go
+```
+
+Or step by step, which is the same thing `bootstrap.sh` does:
+
+```bash
 make init                 # creates .env from .env.example, plus secrets/ and backups/
 $EDITOR .env              # set GIT_REPO, GIT_BRANCH, POLL_INTERVAL; leave CHECK_MODE=true
 make build                # image + ansible collections (a few minutes, once)
@@ -122,6 +163,7 @@ make known-hosts && make push MSG="host keys for lab devices"
 
 ```
 Dockerfile                      tooling: ansible-core, collections, git, ssh, lint
+bootstrap.sh                    one-command first run on a fresh clone
 docker-compose.yml              bootstrap / control / autodeploy + keygen helpers
 .env                            your knobs (git-ignored, from .env.example)
 Makefile                        the whole operator interface (make help)
@@ -147,8 +189,11 @@ scripts/
   freeze-collections.sh         pin exact collection versions for reproducible builds
 tests/
   watcher-sandbox.sh            drives the whole loop against a throwaway git repo
+  check-content.py              playbooks, roles, templates, handlers, group_vars
 secrets/                        ssh keys + vault password (git-ignored)
 backups/                        config backups and volume snapshots (git-ignored)
+.github/                        CI, issue and PR templates, CODEOWNERS
+LICENSE CONTRIBUTING.md SECURITY.md
 ```
 
 The **content volume** holds the only checkout when running in default mode, so:
@@ -243,6 +288,17 @@ It builds a throwaway git remote in a temp directory, points `init-content.sh` a
 `ansible-playbook` and `ansible-lint` are always shimmed, so it cannot touch a
 device. Run it after any change to `scripts/`, and add a case when you add a rule.
 
+Two more checks cover the content rather than the loop:
+
+```bash
+make content    # tests/check-content.py: references, handlers, templates, group_vars
+make lint       # ansible-lint, the same gate the deployer applies before running
+```
+
+CI runs all three plus a clean `docker build` and a `docker compose config`
+validation on every push and pull request, so a fresh clone is either known-good or
+visibly red.
+
 ## 11. Worth knowing before this goes to production
 
 - Run one control node per environment (`INVENTORY=inventory/prod.yml`) and let it
@@ -254,3 +310,23 @@ device. Run it after any change to `scripts/`, and add a case when you add a rul
   and a dedicated Ansible account on targets with only the privileges you want automated.
 - `backups/` and `./secrets` should be in your host backup job. `make clean` destroys
   the volume.
+
+## 12. Contributing and license
+
+Clone it, run the three checks, send a pull request:
+
+```bash
+./bootstrap.sh                       # only if you have not already
+bash tests/watcher-sandbox.sh        # ALL-PASS
+python3 tests/check-content.py       # no cross-reference problems
+make lint                            # ansible-lint clean
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says where each kind of change belongs and what
+will make a review go quickly. Anything under `scripts/`, `Dockerfile`, the compose
+file, `ansible/ansible.cfg`, the inventory or CI needs a maintainer's approval
+([CODEOWNERS](.github/CODEOWNERS)); playbooks, roles and docs are open.
+
+Released under the MIT license - see [LICENSE](LICENSE). Security reports go through
+the private flow in [SECURITY.md](SECURITY.md), not the issue tracker.
+

@@ -1,0 +1,76 @@
+name: ci
+
+# What a stranger cloning this repo must be able to trust:
+#   content  - the Ansible content parses, lints and cross-references cleanly
+#   watcher  - the pull -> filter -> deploy -> status loop behaves as documented
+#   image    - the Dockerfile actually builds on a clean machine
+#   compose  - docker-compose.yml is valid for the Compose spec
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  content:
+    name: lint and cross-reference the ansible content
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install the same tool versions as the image
+        run: pip install --no-cache-dir "ansible-core==2.18.*" "ansible-lint==24.*" pyyaml
+      - name: static cross-reference check
+        run: python3 tests/check-content.py
+      - name: syntax check
+        run: cd ansible && ansible-playbook -i inventory/localhost.yml site.yml --syntax-check
+      - name: ansible-lint (same config as the pre-deploy gate)
+        run: ansible-lint ansible/
+      - name: run the self-test playbook for real
+        run: cd ansible && ansible-playbook -i inventory/localhost.yml playbooks/ping.yml
+
+  watcher:
+    name: the auto-deploy loop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: sandbox test (54 checks, no docker and no devices involved)
+        run: bash tests/watcher-sandbox.sh
+
+  image:
+    name: the Dockerfile builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: local/ansible-control:ci
+          cache-from: type=gha,scope=ansible-control
+          cache-to: type=gha,scope=ansible-control,mode=max
+          provenance: false
+
+  compose:
+    name: compose file is valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: .env must exist for env_file
+        run: cp .env.example .env
+      - name: validate docker-compose.yml
+        run: docker compose config -q
+      - name: validate the dev override too
+        run: |
+          cp docker-compose.override.example.yml docker-compose.override.yml
+          docker compose config -q

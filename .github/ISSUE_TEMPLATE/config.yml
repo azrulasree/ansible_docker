@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the README first
+    url: https://github.com/azrulasree/ansible_docker#readme
+    about: Most "it does not deploy" reports are CHECK_MODE=true or AUTO_DEPLOY=false, and both are logged by `make poll`.
+  - name: Security issue - do not open a public issue
+    url: https://github.com/azrulasree/ansible_docker/security/policy
+    about: Please report anything that could leak credentials or run a playbook without authorisation privately.

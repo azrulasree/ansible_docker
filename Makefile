@@ -23,7 +23,7 @@ CHECKFLAG = $(if $(filter 1 true yes on,$(CHECK)),--check --diff,)
 ENSURE = $(COMPOSE) up -d control >/dev/null &&
 
 .PHONY: help init build up down restart ps logs poll status shell \
-        ping run adhoc check lint syntax smoke test deploy force \
+        ping run adhoc check lint content syntax smoke test deploy force \
         pull push commit diff remote known-hosts freeze \
         key vaultpass vault-new vault-edit vault-view \
         backup backups-list clean
@@ -73,6 +73,9 @@ syntax: ## parse the playbook without connecting: make syntax PB=site.yml
 
 lint: ## ansible-lint the content (the same gate the deployer uses)
  $(ENSURE) $(COMPOSE) exec -T control bash -c 'cd /workspace/repo && ansible-lint ansible/'
+
+content: ## static check of playbooks, roles, templates, handlers and group_vars
+ python3 tests/check-content.py
 
 smoke: ## prove the container works with zero remote targets
  $(ENSURE) $(COMPOSE) exec -T control ansible-playbook -i inventory/localhost.yml playbooks/ping.yml
