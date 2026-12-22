@@ -1,7 +1,11 @@
-# secrets and local config - never commit
+# secrets and local config - never commit (but keep the folder skeleton)
 .env
-secrets/**
+secrets/*
 !secrets/README.md
+!secrets/ssh
+!secrets/vault
+secrets/ssh/*
+secrets/vault/*
 !secrets/ssh/.gitkeep
 !secrets/vault/.gitkeep
 *.pem
