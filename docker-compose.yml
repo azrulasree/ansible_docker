@@ -35,6 +35,10 @@ services:
     <<: *runtime
     container_name: ansible-bootstrap
     restart: "no"
+    # Root, deliberately and only here: a fresh named volume is root-owned, so an
+    # unprivileged first run cannot create /workspace/repo/.deploy. This service
+    # repairs the volume once and exits; control and autodeploy run as `ansible`.
+    user: root
     build:
       context: .
       args:

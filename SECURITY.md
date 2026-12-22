@@ -15,8 +15,12 @@ a published security advisory and a release note.
   material in the tree.
 - Host keys are pinned in a committed `known_hosts`, so a first connection is a
   reviewable diff instead of a prompt nobody reads.
-- The container runs as a non-root user with no Docker socket, no host filesystem
-  and no inbound ports.
+- The long-lived containers (`control`, `autodeploy`) run as a non-root user with
+  no Docker socket, no host filesystem and no inbound ports. The one-shot
+  `bootstrap` service runs as root for exactly one reason: Docker hands a fresh
+  named volume over root-owned, so somebody has to claim it once before an
+  unprivileged first run can write to it. It touches only that content volume,
+  does no network work beyond the `git fetch` you configured, and exits.
 - Nothing deploys without passing the lint gate, and dry-run is the default.
 
 ## What this project cannot give you

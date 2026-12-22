@@ -16,8 +16,48 @@ BRANCH="${GIT_BRANCH:-main}"
 GIT_REPO="${GIT_REPO:-}"
 log() { printf '[init] %s\n' "$*"; }
 
-mkdir -p "$REPO_DIR" "$REPO_DIR/.deploy" \
-    || { log "cannot write $REPO_DIR (uid/GID mismatch? fix USER_UID/USER_GID in .env)"; exit 1; }
+# ---------------------------------------------------------------- ownership
+# A named volume mounted over /workspace/repo arrives root-owned. Docker copies
+# the image's files into a fresh volume but leaves the mountpoint itself owned by
+# root, and `install -d` in the image chowns the leaf (/workspace/repo/ansible),
+# never the parent it had to create. So the very first `docker compose up` on a
+# fresh host has nowhere to write. That is why this service runs as root: it fixes
+# the volume once, and control and autodeploy stay unprivileged.
+#
+# Two shapes to get right, because the same code runs against two kinds of tree:
+#   docker's own volume  -> nobody's yet, so claim it for the runner's uid
+#   a bind-mounted checkout (dev mode) -> already somebody's, so never rewrite it;
+#                                         do the work as that owner instead
+OWNER_UID="${USER_UID:-1000}"
+OWNER_GID="${USER_GID:-1000}"
+take_ownership=0
+if [ "$(id -u)" = 0 ]; then
+    before=$(stat -c '%u' "$REPO_DIR" 2>/dev/null || echo 0)
+    if [ -d "$REPO_DIR" ] && [ "$before" != 0 ]; then
+        OWNER_GID=$(stat -c '%g' "$REPO_DIR")
+        log "$REPO_DIR belongs to uid $before; working as that user rather than chowning it"
+        if command -v setpriv >/dev/null 2>&1; then
+            exec env HOME=/tmp setpriv --reuid "$before" --regid "$OWNER_GID" \
+                --clear-groups "$0" "$@"
+        fi
+        # No setpriv (unusual base image): better to warn than to quietly take
+        # over a checkout that is not ours.
+        log "WARNING: setpriv is unavailable, so this run stays root and its files"
+        log "         will be root-owned in that checkout. Match USER_UID to $(id -u "$before" 2>/dev/null || echo "$before")."
+    fi
+    install -d -o "$OWNER_UID" -g "$OWNER_GID" -m 0775 "$REPO_DIR" "$REPO_DIR/.deploy" \
+        || { log "cannot create $REPO_DIR on this volume"; exit 1; }
+    # git will not touch a repository owned by another uid without being told
+    git config --global --add safe.directory "$REPO_DIR" >/dev/null 2>&1 || true
+    take_ownership=1
+else
+    mkdir -p "$REPO_DIR" "$REPO_DIR/.deploy" || {
+        log "cannot write $REPO_DIR (it belongs to $(stat -c '%u:%g' "$REPO_DIR" 2>/dev/null || echo 'unknown'))."
+        log "Let the bootstrap service run as root, as it does by default, so it can"
+        log "repair the volume; or set USER_UID/USER_GID in .env to match its owner."
+        exit 1
+    }
+fi
 
 adopted=0
 fresh=0
@@ -68,7 +108,12 @@ touch "$REPO_DIR/ansible/inventory/known_hosts"
 # Make sure HEAD exists so the poller always has something to compare against.
 if ! git -C "$REPO_DIR" rev-parse --verify -q HEAD >/dev/null 2>&1; then
     git -C "$REPO_DIR" add -A
-    if git -C "$REPO_DIR" commit -qm "seed ansible content into control node"; then
+    # identity on the command line: this service may run as root, whose HOME has
+    # no git config, and a commit that fails here leaves the volume with no HEAD
+    if git -C "$REPO_DIR" \
+            -c "user.name=${GIT_AUTHOR_NAME:-ansible-control}" \
+            -c "user.email=${GIT_AUTHOR_EMAIL:-ansible-control@localhost}" \
+            commit -qm "seed ansible content into control node"; then
         log "committed seeded content"
     else
         log "WARNING: nothing to commit and no HEAD - the watcher will report it"
@@ -77,4 +122,11 @@ fi
 
 # A fresh checkout that adopted the remote may still carry seed leftovers; keep
 # them out of `make diff` by letting git tell us about them instead of hiding it.
+# Hand the finished volume to the unprivileged user that control and autodeploy
+# run as. Everything above may have written as root.
+if [ "$take_ownership" = 1 ]; then
+    chown -R "$OWNER_UID:$OWNER_GID" "$REPO_DIR" 2>/dev/null \
+        || log "WARNING: could not hand $REPO_DIR to $OWNER_UID:$OWNER_GID"
+fi
+
 log "content ready: dir=$REPO_DIR branch=$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo none) sha=$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo none) remote=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo none) adopted=$adopted"

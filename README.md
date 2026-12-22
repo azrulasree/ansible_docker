@@ -248,7 +248,7 @@ the repo the container runs. Match `USER_UID`/`USER_GID` in `.env` to your host 
 
 | symptom | cause and fix |
 |---------|---------------|
-| `bootstrap` fails: "cannot write /workspace/repo" | uid mismatch. Set `USER_UID`/`USER_GID` in `.env` to your host user, `make build up` |
+| `bootstrap` fails: "cannot write /workspace/repo" | A fresh named volume is root-owned and nothing had claimed it. `bootstrap` runs as root and repairs this by itself; if it still fails, set `USER_UID`/`USER_GID` in `.env` to your host user and `make build up`. A volume created before this existed may need `docker volume rm ansible-in-docker_ansible_content` once |
 | `git: detected dubious ownership` | entrypoint already whitelists the repo; if you mounted extra paths, add them to `safe.directory` |
 | poller logs `CONFLICT: cannot fast-forward` | someone committed or edited tracked files locally: `make shell`, `git -C /workspace/repo status`, then `make push` or `git checkout -- .` |
 | `UNREACHABLE ... Host key ... unknown` | `make known-hosts`, commit the result. network_cli uses `ANSIBLE_KNOWN_HOSTS_FILE`, not `ssh` config |
