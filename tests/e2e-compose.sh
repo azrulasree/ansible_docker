@@ -148,8 +148,12 @@ ok "origin seeded at ${SHA1:0:8}"
 # mounts and the git objects stay readable to the container user.
 stash .env
 stash docker-compose.override.yml
+# GIT_REPO is the path the *containers* see: the origin is bind-mounted from
+# $T/origin to /e2e/origin. Handing them the host path here would leave
+# init-content.sh unable to reach it, and it would fall back to the image seed
+# with a warning - a green-looking stack that was never attached to this test.
 cat > "$ROOT/.env" <<EOF
-GIT_REPO=$T/origin
+GIT_REPO=/e2e/origin
 GIT_BRANCH=main
 POLL_INTERVAL=5
 AUTO_DEPLOY=true
@@ -172,17 +176,32 @@ GIT_AUTHOR_EMAIL=e2e@example.invalid
 EOF
 
 # The origin lives on the host filesystem, so the containers need it mounted.
+# Everything nests under `services:`: compose rejects a file whose top level is a
+# list of service names, and this file is generated rather than reviewed by eye.
 {
+    printf 'services:\n'
     for svc in bootstrap control autodeploy; do
-        printf '%s:\n    volumes:\n      - %s/origin:/e2e/origin:ro\n' "$svc" "$T"
+        printf '  %s:\n    volumes:\n      - %s/origin:/e2e/origin:ro\n' "$svc" "$T"
     done
 } > "$ROOT/docker-compose.override.yml"
-ok ".env and compose override written"
+if ! docker compose config -q 2>"$T/config.err"; then
+    echo "the generated docker-compose.override.yml is not valid:" >&2
+    cat "$ROOT/docker-compose.override.yml" >&2
+    sed 's/^/    /' "$T/config.err" >&2
+    exit 2
+fi
+ok "compose accepts the generated .env and override"
 
 # ---------------------------------------------------------------- bring it up
 note "starting the control node (bootstrap.sh's path, from a clean volume)"
 docker compose down -v >/dev/null 2>&1
-docker compose up -d >/dev/null || { echo "'docker compose up -d' failed" >&2; exit 2; }
+if ! up_out=$(docker compose up -d 2>&1); then
+    echo "$up_out"
+    echo "---- bootstrap container log (it prepares the content volume) ----"
+    docker compose logs --tail=40 bootstrap 2>&1 | sed 's/^/    /'
+    echo "'docker compose up -d' failed" >&2
+    exit 2
+fi
 
 running() { [ "$(docker inspect --format '{{.State.Status}}' "$1" 2>/dev/null)" = running ]; }
 if wait_for 90 "the control container to run" 'running ansible-control'; then
@@ -196,7 +215,7 @@ if wait_for 90 "the checkout to exist and carry this origin" \
     ok "the content volume was populated"
 fi
 check "the volume cloned this origin, not the image's seed" \
-    'docker compose exec -T control git -C /workspace/repo remote get-url origin | grep -q "'"$(basename "$T")"'"'
+    'docker compose exec -T control git -C /workspace/repo rev-parse HEAD | grep -q "^'"$SHA1"'"'
 
 note "waiting for the loop to deploy ${SHA1:0:8} on its own"
 if wait_for 240 "the first deploy to reach $MARKER" '[ -f "$MARKER" ]'; then
