@@ -28,8 +28,19 @@ log() { printf '[init] %s\n' "$*"; }
 #   docker's own volume  -> nobody's yet, so claim it for the runner's uid
 #   a bind-mounted checkout (dev mode) -> already somebody's, so never rewrite it;
 #                                         do the work as that owner instead
-OWNER_UID="${USER_UID:-1000}"
-OWNER_GID="${USER_GID:-1000}"
+# Who will actually run playbooks is the image's `ansible` user, so the volume has
+# to belong to *that* uid. Prefer it over USER_UID from .env: the two agree only
+# when the image was built with matching build args, and when they disagree every
+# file written here is unreadable by the poller that runs next - which is a
+# confusing way to fail, since both containers look healthy. USER_UID still matters
+# (it sets that uid at build time, so bind mounts line up); here it is the fallback.
+OWNER_UID=$(id -u ansible 2>/dev/null || echo "${USER_UID:-1000}")
+OWNER_GID=$(id -g ansible 2>/dev/null || echo "${USER_GID:-1000}")
+if [ -n "${USER_UID:-}" ] && [ "$OWNER_UID" != "${USER_UID}" ]; then
+    log "note: the image's user is uid $OWNER_UID, not USER_UID=$USER_UID."
+    log "      giving the volume to $OWNER_UID, because that is what runs playbooks."
+    log "      Run 'make build' after changing USER_UID so ./backups matches too."
+fi
 take_ownership=0
 if [ "$(id -u)" = 0 ]; then
     before=$(stat -c '%u' "$REPO_DIR" 2>/dev/null || echo 0)
@@ -47,8 +58,13 @@ if [ "$(id -u)" = 0 ]; then
     fi
     install -d -o "$OWNER_UID" -g "$OWNER_GID" -m 0775 "$REPO_DIR" "$REPO_DIR/.deploy" \
         || { log "cannot create $REPO_DIR on this volume"; exit 1; }
-    # git will not touch a repository owned by another uid without being told
+    # git will not touch a repository owned by another uid without being told, and
+    # as root that includes a local-path origin owned by the host user (the usual
+    # case in tests and in air-gapped mirrors; https and ssh remotes never hit it)
     git config --global --add safe.directory "$REPO_DIR" >/dev/null 2>&1 || true
+    if [ -n "${GIT_REPO:-}" ] && [ -d "$GIT_REPO" ]; then
+        git config --global --add safe.directory "$GIT_REPO" >/dev/null 2>&1 || true
+    fi
     take_ownership=1
 else
     mkdir -p "$REPO_DIR" "$REPO_DIR/.deploy" || {
@@ -127,6 +143,26 @@ fi
 if [ "$take_ownership" = 1 ]; then
     chown -R "$OWNER_UID:$OWNER_GID" "$REPO_DIR" 2>/dev/null \
         || log "WARNING: could not hand $REPO_DIR to $OWNER_UID:$OWNER_GID"
+fi
+
+# A fresh volume that could not adopt GIT_REPO has just been filled with the
+# image's example inventories. Running on those is worse than not running: the
+# operator believes this node mirrors their repository. Fail where it can be read.
+if [ "$fresh" = 1 ] && [ -n "$GIT_REPO" ] && [ "$adopted" != 1 ]; then
+    log "ERROR: GIT_REPO=$GIT_REPO was set but could not be adopted, so this"
+    log "       checkout holds the image's example content - not your repository."
+    log "       Check that the remote is reachable from this container, that"
+    log "       GIT_BRANCH=$BRANCH exists on it, and that any credentials in"
+    log "       secrets/ are present. Unset GIT_REPO to run standalone instead."
+    exit 1
+fi
+
+# ./backups is a bind mount from the host: if the host directory belongs to a
+# different uid than the one that runs playbooks, config captures will fail at
+# run time, several steps and one reboot away from the cause. Say it now.
+if [ "$(id -u)" != 0 ] && [ ! -w /workspace/backups ]; then
+    log "WARNING: /workspace/backups is not writable by uid $(id -u)."
+    log "         Backups will fail. Set USER_UID/USER_GID in .env to $(stat -c '%u:%g' /workspace/backups) and run 'make build'."
 fi
 
 log "content ready: dir=$REPO_DIR branch=$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo none) sha=$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo none) remote=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo none) adopted=$adopted"

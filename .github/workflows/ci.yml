@@ -127,13 +127,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: this runner's uid and gid
+        id: buildargs
+        run: |
+          echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"
+          echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
+      # Built with the runner's own uid, exactly as `docker compose build` would
+      # from a .env that says USER_UID=$(id -u). The test bind-mounts ./backups and
+      # expects the container's user to be able to write there; the image's baked
+      # uid has to agree with the directory's owner for that to be true. Its own
+      # cache scope keeps it from thrashing the plain build the image job checks.
       - uses: docker/build-push-action@v6
         with:
           context: .
           tags: local/ansible-control:1
           load: true
-          cache-from: type=gha,scope=ansible-control
-          cache-to: type=gha,scope=ansible-control,mode=max
+          build-args: |
+            USER_UID=${{ steps.buildargs.outputs.uid }}
+            USER_GID=${{ steps.buildargs.outputs.gid }}
+          cache-from: type=gha,scope=ansible-control-runner
+          cache-to: type=gha,scope=ansible-control-runner,mode=max
           provenance: false
       - name: run the control node and push commits at it
         run: bash tests/e2e-compose.sh

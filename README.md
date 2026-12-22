@@ -255,6 +255,8 @@ the repo the container runs. Match `USER_UID`/`USER_GID` in `.env` to your host 
 | devices time out on first task | bump `ansible_command_timeout` in `group_vars/network_devices.yml`; older gear also needs `ansible_ssh_type: paramiko` |
 | healthcheck keeps failing | `docker inspect --format '{{json .State.Health}}' ansible-autodeploy`; usually a stalled git host or 5 failed deploys in a row |
 | deploy does nothing on push | `make poll`: it says exactly why (`AUTO_DEPLOY=false`, path filter, lint gate, no remote) |
+| `bootstrap` exits: "could not be adopted" | You set `GIT_REPO` but this node could not clone it, so it refuses to run on the image's example content instead. Reachable from inside the container? `GIT_BRANCH` exists? Credentials in `secrets/` mounted? Unset `GIT_REPO` to run standalone |
+| poller logs `Permission denied` inside `/workspace/repo` | The volume belongs to a uid other than the one that runs playbooks. `make build` after changing `USER_UID`, or `docker volume rm ansible-in-docker_ansible_content` to let `bootstrap` claim it again |
 | playbook runs but no changes | `CHECK_MODE=true` is a dry run; look for `CHECK MODE` in `make logs` |
 
 Useful state files (inside the container, in the volume):
