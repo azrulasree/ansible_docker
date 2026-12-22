@@ -1,0 +1,42 @@
+---
+# Read-only config capture for every device in network_devices.
+# `ansible-config collect` is platform-agnostic (ansible-core >= 2.14), so one
+# task covers IOS, EOS, Junos and friends instead of a per-vendor branch.
+#
+# Files land in /workspace/backups/configs/<host>/ , which is ./backups on the
+# host, so they survive container rebuilds. Safe to run on every push.
+
+- name: Save network device configurations
+  hosts: network_devices
+  gather_facts: false
+  vars:
+    stamp: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%SZ') }}"
+    device_backup_dir: "{{ backup_root }}/{{ inventory_hostname }}"
+  tasks:
+    - name: Ensure the local backup directory exists
+      ansible.builtin.file:
+        path: "{{ device_backup_dir }}"
+        state: directory
+        mode: "0750"
+      delegate_to: localhost
+      become: false
+
+    - name: Collect the running configuration
+      ansible.builtin.command:
+        cmd: "ansible-config collect --host={{ inventory_hostname }} -o {{ device_backup_dir }}/running-{{ stamp }}.cfg"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Trim old captures, keep the newest {{ backup_keep }}
+      ansible.builtin.shell: |
+        set -eu
+        cd {{ device_backup_dir }}
+        ls -1t running-*.cfg 2>/dev/null | tail -n +{{ (backup_keep | int) + 1 }} | xargs -r rm -f
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ device_backup_dir }}/running-{{ stamp }}.cfg"

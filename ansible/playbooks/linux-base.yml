@@ -1,0 +1,7 @@
+---
+- name: Baseline Linux configuration
+  hosts: linux_servers
+  become: true
+  gather_facts: true
+  roles:
+    - role: common

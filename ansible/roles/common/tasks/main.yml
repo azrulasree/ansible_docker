@@ -1,0 +1,55 @@
+---
+- name: Install baseline packages
+  ansible.builtin.package:
+    name: "{{ common_packages }}"
+    state: present
+  when: common_packages | length > 0
+
+- name: Set the time zone
+  community.general.timezone:
+    timezone: "{{ common_timezone }}"
+  when: common_timezone | length > 0
+
+- name: Manage extra /etc/hosts entries
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} MANAGED BY ANSIBLE"
+    block: |
+      {% for entry in common_hosts_entries %}
+      {{ entry.ip }} {{ entry.names | join(' ') }}
+      {% endfor %}
+    mode: "0644"
+  when:
+    - common_manage_hosts | bool
+    - common_hosts_entries | length > 0
+
+- name: Ensure the systemd-timesyncd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/timesyncd.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: common_manage_timesync | bool
+
+- name: Deploy the systemd-timesyncd drop-in
+  ansible.builtin.template:
+    src: timesyncd.conf.j2
+    dest: /etc/systemd/timesyncd.conf.d/99-ansible.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: common_manage_timesync | bool
+  notify: Restart time synchronisation
+
+- name: Deploy the managed banner
+  ansible.builtin.template:
+    src: motd.j2
+    dest: "{{ common_motd_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: common_manage_motd | bool
+
+- name: Flush handlers so a later play does not run against a stale clock source
+  ansible.builtin.meta: flush_handlers

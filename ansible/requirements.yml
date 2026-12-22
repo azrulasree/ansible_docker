@@ -1,0 +1,28 @@
+---
+# Collections installed into the image at build time (make build).
+# Unpinned = galaxy resolves the newest versions compatible with ansible-core.
+# Want reproducibility? Run `make freeze` to write exact versions in here.
+collections:
+  - name: ansible.posix              # mount, sysctl, authorized_key, ...
+  - name: ansible.utils              # ipaddr filters, profile_tasks callback
+  - name: ansible.netcommon          # network_cli / netconf transport, cli_* modules
+  - name: community.general          # timezone, nmcli, and a few hundred more
+  - name: cisco.ios
+  - name: arista.eos
+  - name: junipernetworks.junos
+  - name: vyos.vyos
+
+  # add only what you actually drive, each one adds ~30s to the build:
+  # - name: cisco.nxos
+  # - name: community.network
+  # - name: ansible.windows
+  # - name: community.windows
+
+# Example of pinning (recommended once the platform is in production):
+# collections:
+#   - name: ansible.netcommon
+#     version: 8.0.0
+#   - name: cisco.ios
+#     version: 9.1.1
+
+roles: []

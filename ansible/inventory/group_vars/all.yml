@@ -1,0 +1,12 @@
+---
+# Vars for every managed node.
+ntp_servers:
+  - 0.pool.ntp.org
+  - 1.pool.ntp.org
+common_timezone: Etc/UTC
+dns_search_domains: []
+
+# Where network-backup.yml writes running configs (inside the container;
+# ./backups on the host is mounted here, so backups survive rebuilds).
+backup_root: /workspace/backups/configs
+backup_keep: 30

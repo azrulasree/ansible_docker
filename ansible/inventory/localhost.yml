@@ -1,0 +1,7 @@
+---
+# Zero-target inventory: proves the container itself works.
+#   make smoke
+all:
+  hosts:
+    localhost:
+      ansible_connection: local

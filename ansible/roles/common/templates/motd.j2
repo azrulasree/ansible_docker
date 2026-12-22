@@ -1,0 +1,9 @@
+{{ ansible_managed | comment }}
+------------------------------------------------------------------------------
+ {{ inventory_hostname }}
+------------------------------------------------------------------------------
+ Managed by Ansible. Changes made here are overwritten on the next push.
+ Environment : {{ environment_name | default('lab') }}
+ Groups      : {{ group_names | join(', ') }}
+ Apply it in : ansible/ (git), then it deploys itself
+------------------------------------------------------------------------------

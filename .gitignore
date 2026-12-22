@@ -1,0 +1,23 @@
+# secrets and local config - never commit
+.env
+secrets/**
+!secrets/README.md
+!secrets/ssh/.gitkeep
+!secrets/vault/.gitkeep
+*.pem
+*.p12
+id_rsa
+id_ed25519
+*.key
+
+# runtime state written by the container
+.deploy/
+ansible/.deploy/
+backups/*
+!backups/.gitkeep
+*.retry
+
+# python
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,3 @@
+# Host keys for the devices in this inventory. Regenerate with:
+#   make known-hosts
+# Commit the result: reviewed fingerprints in a diff beat per-run prompts.

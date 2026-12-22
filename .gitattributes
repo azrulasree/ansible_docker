@@ -1,0 +1,14 @@
+# Shell scripts MUST be LF or they will not run inside the Linux containers,
+# no matter what core.autocrlf is set to on the cloning machine.
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+Makefile    text eol=lf
+
+*.yml       text
+*.yaml      text
+*.cfg       text
+*.j2        text
+*.md        text
+*.example   text
+
+*.pub       text eol=lf

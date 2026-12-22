@@ -1,0 +1,25 @@
+---
+galaxy_info:
+  role_name: common
+  namespace: lab
+  author: platform-team
+  description: Baseline Linux configuration applied by the container control node.
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+  galaxy_tags:
+    - baseline
+dependencies: []

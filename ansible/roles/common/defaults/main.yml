@@ -1,0 +1,12 @@
+---
+# Lowest-precedence values: override them in inventory/group_vars/*.yml.
+# Everything is opt-in so the role is a no-op on a fresh inventory.
+common_packages: []
+common_manage_motd: false
+common_motd_text: "Managed by Ansible."
+common_timezone: ""
+common_manage_hosts: false
+common_hosts_entries: []
+common_manage_timesync: false
+common_ntp_servers: []
+common_motd_path: /etc/motd

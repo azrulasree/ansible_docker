@@ -1,0 +1,7 @@
+---
+# Per-host overrides live here, one file per hostname, e.g. host_vars/sw-core-01.yml
+#
+# --- sw-core-01.yml
+# ansible_host: 10.10.20.1
+# ansible_network_os: cisco.ios.ios
+# common_motd_text: "CORE SWITCH - change window only"

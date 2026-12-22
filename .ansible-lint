@@ -1,0 +1,22 @@
+---
+# ansible-lint config. Used by the pre-deploy gate in scripts/deploy.sh
+# and by `make lint`.
+#
+# profile: basic catches real breakage without failing on style opinions.
+# Move to `production` once the content is clean if you want the strict ruleset.
+profile: basic
+
+# Air-gapped friendly: never try to resolve roles/collections from galaxy.
+offline: true
+
+exclude_paths:
+  - .deploy
+  - backups
+  - secrets
+  - scripts
+
+skip_list:
+  # line length and casing are the two rules that fight network-config templates
+  - yaml[line-length]
+  - name[casing]
+  - "experimental"

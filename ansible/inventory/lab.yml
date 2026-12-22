@@ -1,0 +1,65 @@
+---
+# Lab inventory. Copy to inventory/prod.yml and set INVENTORY=inventory/prod.yml in .env.
+#
+# Rules of thumb:
+#   - group_vars/<group>.yml holds per-group settings, vault-encrypted files hold secrets
+#   - a host can sit in several groups; the most specific group wins for vars
+#   - never put a plaintext password in here, see the network_devices group vars
+
+all:
+  vars:
+    ansible_python_interpreter: auto_silent
+    backup_root: /workspace/backups/configs
+  children:
+
+    # ------------------------------------------------------------------ servers
+    linux_servers:
+      vars:
+        ansible_user: ansible
+        ansible_become: true
+        ansible_become_method: sudo
+      hosts:
+        app01:
+          ansible_host: 10.10.10.11
+        app02:
+          ansible_host: 10.10.10.12
+      children:
+        webservers:
+          hosts:
+            app01:
+        timesync_clients:
+          hosts:
+            app01:
+            app02:
+
+    # ---------------------------------------------------------- network devices
+    network_devices:
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_become: true
+        ansible_become_method: enable
+        ansible_network_os: cisco.ios.ios
+      hosts:
+        sw-core-01:
+          ansible_host: 10.10.20.1
+        sw-access-01:
+          ansible_host: 10.10.20.11
+      children:
+        cisco_ios:
+          hosts:
+            sw-core-01:
+            sw-access-01:
+        arista_eos:
+          vars:
+            ansible_network_os: arista.eos.eos
+          hosts:
+            leaf-01:
+              ansible_host: 10.10.20.21
+        junos:
+          vars:
+            ansible_network_os: junipernetworks.junos.junos
+          hosts:
+            fw-01:
+              ansible_host: 10.10.20.31
+              # Junos speaks netconf on 830; switch the transport if you prefer it
+              # ansible_connection: ansible.netcommon.napalm

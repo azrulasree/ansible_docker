@@ -1,0 +1,35 @@
+# Dev / "host owns the checkout" mode:
+#   cp docker-compose.override.example.yml docker-compose.override.yml
+#   make up
+#
+# The clone on the server becomes the live content, so you edit it with your
+# normal editor, IDE plugins and git client on the host. The image's /scripts
+# stay baked in (they are versioned with the image).
+#
+# The watcher keeps working: it inspects <repo>/.git, so a `git pull` on the
+# host still deploys within POLL_INTERVAL. Set AUTO_DEPLOY=false in .env if you
+# would rather trigger runs yourself with `make deploy`.
+#
+# Only `volumes` and `user` are restated here; image, env_file and environment
+# come from docker-compose.yml. Volumes are merged by target path, so the bind
+# mount replaces the named volume for /workspace/repo.
+#
+# Match USER_UID/USER_GID in .env to the host user that owns the files, or git
+# inside the container will refuse to use the checkout.
+services:
+  control:
+    user: "${USER_UID:-1000}:${USER_GID:-1000}"
+    volumes:
+      - .:/workspace/repo
+
+  autodeploy:
+    user: "${USER_UID:-1000}:${USER_GID:-1000}"
+    volumes:
+      - .:/workspace/repo
+
+  # Nothing to clone or seed: the checkout is already on the host.
+  bootstrap:
+    command:
+      - /bin/bash
+      - -c
+      - echo "content comes from the bind-mounted checkout - bootstrap skipped"

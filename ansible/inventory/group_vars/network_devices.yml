@@ -1,0 +1,23 @@
+---
+# Applies to every device in the network_devices group.
+#
+# The credentials below are placeholders on purpose. Put the real ones in vault:
+#
+#   make vault-new FILE=inventory/group_vars/network_devices/vault.yml
+#   # then edit it and set:
+#   #   vault_network_user: netadmin
+#   #   vault_network_password: <enable/user password>
+#   #   vault_network_enable:  <enable password if different>
+#
+# The container reads the vault password from /secrets/vault/.vault_pass, so no
+# interaction is needed at deploy time.
+ansible_user: "{{ vault_network_user | default('ansible') }}"
+ansible_password: "{{ vault_network_password | default('CHANGE_ME_IN_VAULT') }}"
+ansible_become_password: "{{ vault_network_enable | default('CHANGE_ME_IN_VAULT') }}"
+
+# network_cli tuning: devices are slower than servers
+ansible_command_timeout: 60
+ansible_connect_timeout: 20
+# netcommon (paramiko) authenticates with keys from here if you prefer that
+# over passwords:
+# ansible_ssh_key_filename: /home/ansible/.ssh/id_ed25519

@@ -1,0 +1,7 @@
+{{ ansible_managed | comment }}
+[Time]
+NTP={{ common_ntp_servers | join(' ') }}
+FallbackNTP=0.pool.ntp.org 1.pool.ntp.org
+RootDistanceMaxSec=5
+PollIntervalMinSec=32
+PollIntervalMaxSec=2048

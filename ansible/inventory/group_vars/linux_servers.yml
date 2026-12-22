@@ -1,0 +1,24 @@
+---
+# Applies to every host in the linux_servers group.
+# roles/common reads these. Keep the package list small: it runs on every push.
+common_packages: []
+  # - curl
+  # - tmux
+  # - htop
+
+common_manage_motd: true
+common_motd_text: "Managed by Ansible - hand edits here are overwritten on the next push."
+
+common_timezone: "{{ timezone | default('Etc/UTC') }}"
+
+# Push extra lines into /etc/hosts (handy for name-resolving switches
+# when you have no DNS for them). Off by default.
+common_manage_hosts: false
+common_hosts_entries: []
+  # - ip: 10.10.20.1
+  #   names: [sw-core-01, sw-core-01.lab]
+
+# systemd-timesyncd drop-in. Off by default so the role changes nothing you
+# have not opted into.
+common_manage_timesync: false
+common_ntp_servers: "{{ ntp_servers | default([]) }}"

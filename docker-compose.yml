@@ -1,0 +1,116 @@
+# One image, three roles:
+#   bootstrap   runs once, prepares the content volume (clone or seed), exits
+#   control     long-lived; `make shell` lands here, this is your control node
+#   autodeploy  long-lived; polls git, pulls, and runs the deploy hook
+#
+# Content lives in a named volume so rebuilds and `compose down` never lose work.
+# Secrets come from ./secrets (git-ignored). Everything is driven by .env.
+
+name: ansible-in-docker
+
+x-runtime: &runtime
+  # Defined on `bootstrap` only: all services share the one image tag, so a
+  # single build serves control and autodeploy too.
+  image: local/ansible-control:1
+  env_file:
+    # the {path, required} form needs Compose v2.24+; use `env_file: [.env]`
+    # on older Compose and run `make init` first so the file exists
+    - path: .env
+      required: false
+  environment:
+    ANSIBLE_CONFIG: /workspace/repo/ansible/ansible.cfg
+    # host keys for ansible.netcommon.network_cli (paramiko transport reads this,
+    # not ssh_args). It is populated from ansible/inventory/known_hosts.
+    ANSIBLE_KNOWN_HOSTS_FILE: /home/ansible/.ssh/known_hosts
+    # lets ansible-vault and the deploy hook decrypt without asking
+    ANSIBLE_VAULT_PASSWORD_FILE: ${VAULT_PASSWORD_FILE:-/secrets/vault/.vault_pass}
+  volumes:
+    - ansible_content:/workspace/repo
+    - ./backups:/workspace/backups
+    - ./secrets:/secrets:ro
+  networks:
+    - ops
+
+services:
+  bootstrap:
+    <<: *runtime
+    container_name: ansible-bootstrap
+    restart: "no"
+    build:
+      context: .
+      args:
+        USER_UID: "${USER_UID:-1000}"
+        USER_GID: "${USER_GID:-1000}"
+        TZ: "${TZ:-Etc/UTC}"
+    command: ["/scripts/init-content.sh"]
+
+  control:
+    <<: *runtime
+    container_name: ansible-control
+    hostname: ansible-control
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    command: ["sleep", "infinity"]
+
+  autodeploy:
+    <<: *runtime
+    container_name: ansible-autodeploy
+    hostname: ansible-autodeploy
+    restart: unless-stopped
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    command: ["/scripts/git-poll.sh"]
+    healthcheck:
+      test: ["CMD", "/scripts/health.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+  # ---------------------------------------------------------------- tools
+  # One-shot helpers, hidden from the normal `up` by a profile:
+  #   docker compose run --rm keygen
+  #   docker compose run --rm vaultpass
+  keygen:
+    <<: *runtime
+    profiles: ["tools"]
+    container_name: ansible-keygen
+    restart: "no"
+    volumes:
+      - ./secrets:/secrets
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >-
+        mkdir -p /secrets/ssh && cd /secrets/ssh && umask 077 &&
+        if [ -f id_ed25519 ]; then echo "secrets/ssh/id_ed25519 already exists - leaving it alone";
+        else ssh-keygen -t ed25519 -N '' -C ansible-control -f id_ed25519 -q
+        && echo "created secrets/ssh/id_ed25519"
+        && echo "next: give id_ed25519.pub to your targets, and to your git host if you use ssh"; fi
+
+  vaultpass:
+    <<: *runtime
+    profiles: ["tools"]
+    container_name: ansible-vaultpass
+    restart: "no"
+    volumes:
+      - ./secrets:/secrets
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >-
+        mkdir -p /secrets/vault && cd /secrets/vault && umask 077 &&
+        if [ -f .vault_pass ]; then echo "secrets/vault/.vault_pass already exists";
+        else tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 48 > .vault_pass
+        && echo "created secrets/vault/.vault_pass - save this value in your password manager:"; fi;
+        echo; cat .vault_pass; echo
+
+volumes:
+  ansible_content:
+
+networks:
+  ops:
+    driver: bridge

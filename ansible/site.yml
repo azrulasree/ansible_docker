@@ -1,0 +1,15 @@
+---
+# What the auto-deployer runs (DEPLOY_PLAYBOOK=site.yml in .env).
+#
+# Keep this cheap enough to run on every push: idempotent config plus read-only
+# collection. Anything destructive or long belongs in its own playbook that you
+# trigger with `make run PB=playbooks/<name>.yml`.
+#
+# Tip: import playbooks/ping.yml first if you want unreachable devices to abort
+# the whole run instead of only failing their own play.
+
+- name: Baseline Linux configuration
+  ansible.builtin.import_playbook: playbooks/linux-base.yml
+
+- name: Save network device configurations
+  ansible.builtin.import_playbook: playbooks/network-backup.yml

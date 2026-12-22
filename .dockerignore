@@ -1,0 +1,17 @@
+.git
+.gitignore
+.gitattributes
+.env
+.env.*
+!.env.example
+secrets
+backups
+.deploy
+**/.deploy
+*.retry
+__pycache__
+*.pyc
+README.md
+docker-compose*.yml
+Makefile
+Dockerfile

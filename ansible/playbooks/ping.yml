@@ -1,0 +1,39 @@
+---
+# Reachability + credentials check. Run it before anything else.
+#   make ping
+
+- name: Control node self-check
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Collect versions
+      ansible.builtin.command: ansible --version
+      register: ansible_version
+      changed_when: false
+
+    - name: Collect installed collections
+      ansible.builtin.command: ansible-galaxy collection list --format json
+      register: galaxy
+      changed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          - "{{ (ansible_version.stdout_lines | first) }}"
+          - "inventory: {{ ansible_inventory_sources | default(['?']) | join(', ') }}"
+          - "collections installed: {{ (galaxy.stdout | from_json).values() | flatten | length }}"
+
+- name: Reachability - Linux servers
+  hosts: linux_servers
+  gather_facts: false
+  tasks:
+    - name: Ansible ping
+      ansible.builtin.ping:
+
+- name: Reachability - network devices
+  hosts: network_devices
+  gather_facts: false
+  tasks:
+    - name: network_cli ping
+      ansible.netcommon.cli_ping:
