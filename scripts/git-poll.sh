@@ -80,15 +80,21 @@ while :; do
                 if [ -z "$remote_sha" ]; then
                     log "origin/$B not found - push the branch once, or fix GIT_BRANCH"
                 elif [ "$remote_sha" != "$local_sha" ]; then
-                    log "new commits on origin/$B:"
-                    git -C "$REPO_DIR" log --oneline "${local_sha}..${remote_sha}" 2>/dev/null \
-                        | head -n 10 | sed 's/^/[poll]     /'
+                    # report a pending change once; while a conflict sits unresolved
+                    # the same message every tick would only be noise
+                    if [ ! -f "$STATE_DIR/.state" ]; then
+                        log "new commits on origin/$B:"
+                        git -C "$REPO_DIR" log --oneline "${local_sha}..${remote_sha}" 2>/dev/null \
+                            | head -n 10 | sed 's/^/[poll]     /'
+                    fi
                     if out=$(git -C "$REPO_DIR" merge --ff-only --quiet "origin/$B" 2>&1); then
                         rm -f "$STATE_DIR/.state"
                         run_deploy auto "$local_sha" "$remote_sha"
                     else
-                        log "CONFLICT: cannot fast-forward (local commits or edited tracked files)."
-                        log "  fix inside 'make shell': git -C $REPO_DIR status"
+                        if [ ! -f "$STATE_DIR/.state" ]; then
+                            log "CONFLICT: cannot fast-forward (local commits or edited tracked files)."
+                            log "  fix inside 'make shell': git -C $REPO_DIR status"
+                        fi
                         printf 'conflict\n' > "$STATE_DIR/.state"
                         echo '{"status":"conflict","detail":"local checkout diverged from origin"}' > "$STATE_DIR/status.json"
                     fi
