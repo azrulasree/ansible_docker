@@ -14,6 +14,8 @@ exclude_paths:
   - backups
   - secrets
   - scripts
+  - tests
+  - .github
 
 skip_list:
   # line length and casing are the two rules that fight network-config templates

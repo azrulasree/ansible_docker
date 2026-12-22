@@ -35,5 +35,15 @@
   hosts: network_devices
   gather_facts: false
   tasks:
-    - name: network_cli ping
-      ansible.netcommon.cli_ping:
+    # A read-only command that exists on IOS, NX-OS, EOS, Junos and VyOS alike.
+    # It proves the transport, the credentials and the enable privilege in one go.
+    # (ansible.netcommon has no cli_ping module; cli_command is the check.)
+    - name: Run a read-only show command
+      ansible.netcommon.cli_command:
+        command: show version
+      register: device_show_version
+      changed_when: false
+
+    - name: Report what came back
+      ansible.builtin.debug:
+        msg: "{{ (device_show_version.stdout_lines | default(['(no output)'])) | first }}"

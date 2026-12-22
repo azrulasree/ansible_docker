@@ -72,7 +72,7 @@ syntax: ## parse the playbook without connecting: make syntax PB=site.yml
  $(ENSURE) $(COMPOSE) exec -T control ansible-playbook -i $(INV) $(PB) --syntax-check
 
 lint: ## ansible-lint the content (the same gate the deployer uses)
- $(ENSURE) $(COMPOSE) exec -T control bash -c 'cd /workspace/repo && ansible-lint ansible/'
+ $(ENSURE) $(COMPOSE) exec -T control bash -c 'cd /workspace/repo/ansible && ansible-lint --config-file ../.ansible-lint .'
 
 content: ## static check of playbooks, roles, templates, handlers and group_vars
  python3 tests/check-content.py

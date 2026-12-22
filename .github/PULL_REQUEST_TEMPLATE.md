@@ -12,7 +12,7 @@ Put an `x` in the boxes you actually ran, and add the command output where usefu
 
 - [ ] `bash tests/watcher-sandbox.sh` → `ALL-PASS`
 - [ ] `python3 tests/check-content.py` → `no cross-reference problems`
-- [ ] `make lint` (or `ansible-lint ansible/`) clean
+- [ ] `make lint` (or `cd ansible && ansible-lint --config-file ../.ansible-lint .`) clean
 - [ ] `make smoke` passes inside the container
 - [ ] `make run PB=... CHECK=1` against a real host, and I checked the diff
 - [ ] I ran this change against a device I own and it did what I said

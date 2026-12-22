@@ -35,6 +35,20 @@ jobs:
         run: ansible-galaxy collection install -r ansible/requirements.yml
       - name: static cross-reference check
         run: python3 tests/check-content.py
+      # Catches a module name that reads plausibly but does not exist in the
+      # collection it came from - exactly the bug a reader would not spot.
+      - name: every referenced module exists
+        run: |
+          python3 tests/check-content.py --list-modules > /tmp/modules.txt
+          cat /tmp/modules.txt
+          missing=0
+          while read -r mod; do
+            if ! ansible-doc -t module "$mod" >/dev/null 2>&1; then
+              echo "MISSING MODULE: $mod"
+              missing=1
+            fi
+          done < /tmp/modules.txt
+          exit $missing
       - name: no container-specific paths in the shared ansible config
         run: |
           if grep -rn "/home/ansible" ansible/; then
@@ -43,8 +57,10 @@ jobs:
           fi
       - name: syntax check
         run: cd ansible && ansible-playbook -i inventory/localhost.yml site.yml --syntax-check
-      - name: ansible-lint (same config as the pre-deploy gate)
-        run: ansible-lint ansible/
+      # same working directory and config file as the pre-deploy gate in
+      # scripts/deploy.sh, so roles_path and the profile actually apply
+      - name: ansible-lint
+        run: cd ansible && ansible-lint --config-file ../.ansible-lint .
       - name: run the self-test playbook for real
         run: cd ansible && ansible-playbook -i inventory/localhost.yml playbooks/ping.yml
 
@@ -76,6 +92,11 @@ jobs:
       # would not reveal.
       - name: prove the image can run a playbook
         run: |
+          docker run --rm \
+            -v "$PWD:/workspace/repo:ro" \
+            --entrypoint ansible-playbook \
+            local/ansible-control:ci \
+            -i inventory/localhost.yml site.yml --syntax-check
           docker run --rm \
             -v "$PWD:/workspace/repo:ro" \
             --entrypoint ansible-playbook \

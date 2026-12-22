@@ -108,9 +108,13 @@ cd "$CONTENT_DIR" || { write_status error 1 "cannot cd $CONTENT_DIR"; exit 1; }
 # ---------------------------------------------------------------- lint gate
 if [ "$LINT_BEFORE_DEPLOY" = true ]; then
     log "linting (ansible-lint)"
-    lint_cmd=(ansible-lint --offline --quiet "$CONTENT_DIR")
-    # ansible-lint looks for its config in the cwd, and we are in the content dir
-    [ -f "$REPO_DIR/.ansible-lint" ] && lint_cmd+=(--config-file "$REPO_DIR/.ansible-lint")
+    # cwd is the content dir: that is what makes ansible pick up ansible.cfg, and
+    # therefore roles_path = roles, so roles referenced by name resolve. Linting an
+    # absolute path from elsewhere loses both and reports "role not found".
+    lint_cmd=(ansible-lint --offline --quiet .)
+    if [ -f ../.ansible-lint ]; then
+        lint_cmd+=(--config-file ../.ansible-lint)
+    fi
     "${lint_cmd[@]}" 2>&1 | sed 's/^/[lint]    /' | tee -a "$LOG"
     if [ "${PIPESTATUS[0]}" -ne 0 ]; then
         log "LINT FAILED - playbook not run. Fix with: make lint"

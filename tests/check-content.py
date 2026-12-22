@@ -38,6 +38,19 @@ NON_MODULE = {
     "action", "meta",
 }
 problems: list[str] = []
+# every module name referenced by the content; CI feeds these to `ansible-doc`
+# so a plausible-but-nonexistent module (e.g. ansible.netcommon.cli_ping) fails
+# a build instead of failing someone's first real run
+modules: set[str] = set()
+# flow-control actions that are valid in a task but have no ansible-doc entry
+UNDOCUMENTED = {"ansible.builtin.meta"}
+LIST_MODULES = "--list-modules" in sys.argv
+
+
+def info(msg: str) -> None:
+    """Progress for humans. With --list-modules it goes to stderr, so stdout is a
+    clean list of module names that CI can pipe straight into ansible-doc."""
+    print(msg, file=sys.stderr if LIST_MODULES else sys.stdout)
 
 
 def load(path: str):
@@ -66,6 +79,8 @@ def check_tasks(where: str, tasks, base: str, handlers_text: str | None) -> None
         mod = mods[0]
         if "." not in mod:
             problems.append(f"{where}: use the fully qualified module name, got '{mod}'")
+        elif mod not in UNDOCUMENTED:
+            modules.add(mod)
         args = task[mod]
         if not isinstance(args, dict):
             args = {"_raw": args} if args is not None else {}
@@ -97,7 +112,7 @@ def main() -> int:
             problems.append(f"site.yml: entry without import_playbook: {list(entry)}")
         elif not os.path.exists(os.path.join(A, ref)):
             problems.append(f"site.yml: imports a missing playbook: {ref}")
-    print(f"site.yml imports {len(site or [])} playbook(s)")
+    info(f"site.yml imports {len(site or [])} playbook(s)")
 
     # 2. playbooks
     play_files = sorted(set(glob.glob(f"{A}/playbooks/*.yml")) | {f"{A}/site.yml"})
@@ -112,7 +127,7 @@ def main() -> int:
                 if not os.path.isdir(os.path.join(A, "roles", name)):
                     problems.append(f"{path}: role not found: {name}")
             check_tasks(path, play.get("tasks"), A, None)
-    print(f"playbooks checked: {len(play_files)}")
+    info(f"playbooks checked: {len(play_files)}")
 
     # 3. roles
     roles = sorted(glob.glob(f"{A}/roles/*"))
@@ -134,7 +149,7 @@ def main() -> int:
         for tmpl in glob.glob(f"{rdir}/templates/*"):
             if os.path.basename(tmpl) not in tasks_text:
                 problems.append(f"roles/{role}: template never used: {os.path.basename(tmpl)}")
-    print(f"roles checked: {len(roles)}")
+    info(f"roles checked: {len(roles)}")
 
     # 4. inventory <-> group_vars
     groups = {"all"}
@@ -155,8 +170,14 @@ def main() -> int:
         name = os.path.splitext(os.path.basename(gv))[0]
         if name not in groups:
             problems.append(f"group_vars/{os.path.basename(gv)}: no group named '{name}' in the inventory")
-    print(f"inventory groups: {', '.join(sorted(groups))}")
+    info(f"inventory groups: {', '.join(sorted(groups))}")
 
+    if LIST_MODULES:
+        for mod in sorted(modules):
+            print(mod)
+        return 0
+
+    print(f"modules referenced: {len(modules)} (verify them with 'tests/check-content.py --list-modules')")
     if problems:
         print("\nPROBLEMS:")
         for p in problems:
