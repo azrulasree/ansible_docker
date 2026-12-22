@@ -91,12 +91,21 @@ RUN groupadd --gid ${USER_GID} ansible \
     && useradd --uid ${USER_UID} --gid ${USER_GID} --create-home --shell /bin/bash ansible
 
 # Collections are baked in: reproducible, and no galaxy call at deploy time.
+# Every directory in ~/.ansible must belong to ansible, not just the leaf:
+# `install -d` only chowns the directories it is given, and ansible-galaxy needs
+# a writable ~/.ansible/tmp beside the collections dir it is installing into.
 # After editing ansible/requirements.yml run: make build
 COPY --chown=ansible:ansible ansible/requirements.yml /tmp/requirements.yml
-RUN install -d -o ansible -g ansible -m 0755 /home/ansible/.ansible/collections \
+RUN install -d -o ansible -g ansible -m 0755 \
+        /home/ansible/.ansible \
+        /home/ansible/.ansible/collections \
+        /home/ansible/.ansible/tmp \
+        /home/ansible/.ansible/cp \
     && su -s /bin/bash ansible -c \
         "ansible-galaxy collection install -r /tmp/requirements.yml \
-            -p /home/ansible/.ansible/collections --force"
+            -p /home/ansible/.ansible/collections --force" \
+    && su -s /bin/bash ansible -c \
+        "ansible-galaxy collection list | grep -c ." >/dev/null
 
 # Seed: a minimal checkout used to populate an empty content volume, and to add
 # files that a newer image brings but your repo does not have yet.

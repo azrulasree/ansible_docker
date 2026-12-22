@@ -18,6 +18,8 @@ ansible_become_password: "{{ vault_network_enable | default('CHANGE_ME_IN_VAULT'
 # network_cli tuning: devices are slower than servers
 ansible_command_timeout: 60
 ansible_connect_timeout: 20
-# netcommon (paramiko) authenticates with keys from here if you prefer that
-# over passwords:
-# ansible_ssh_key_filename: /home/ansible/.ssh/id_ed25519
+# Prefer keys over passwords: drop a private key in ./secrets/ssh and the
+# container's entrypoint installs it into the ansible user's ~/.ssh with the
+# right mode. If a device needs it named explicitly, set
+# ansible_ssh_key_filename to that file's path inside the container
+# (run 'make shell' then 'echo $HOME' to see it). See secrets/README.md.

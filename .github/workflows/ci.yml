@@ -30,8 +30,17 @@ jobs:
           python-version: "3.12"
       - name: install the same tool versions as the image
         run: pip install --no-cache-dir "ansible-core==2.18.*" "ansible-lint==24.*" pyyaml
+      # mirrors the image, and proves requirements.yml actually resolves
+      - name: install the declared collections
+        run: ansible-galaxy collection install -r ansible/requirements.yml
       - name: static cross-reference check
         run: python3 tests/check-content.py
+      - name: no container-specific paths in the shared ansible config
+        run: |
+          if grep -rn "/home/ansible" ansible/; then
+            echo "ansible/ must not hardcode the container's home: use ~/.ansible or an env var."
+            exit 1
+          fi
       - name: syntax check
         run: cd ansible && ansible-playbook -i inventory/localhost.yml site.yml --syntax-check
       - name: ansible-lint (same config as the pre-deploy gate)
@@ -57,9 +66,21 @@ jobs:
         with:
           context: .
           tags: local/ansible-control:ci
+          load: true
           cache-from: type=gha,scope=ansible-control
           cache-to: type=gha,scope=ansible-control,mode=max
           provenance: false
+      # The real contract: a cloner runs a playbook as the image's non-root user,
+      # with their checkout mounted in. Catches a missing collection, a broken
+      # ansible.cfg or a home-directory permission problem that a build alone
+      # would not reveal.
+      - name: prove the image can run a playbook
+        run: |
+          docker run --rm \
+            -v "$PWD:/workspace/repo:ro" \
+            --entrypoint ansible-playbook \
+            local/ansible-control:ci \
+            -i inventory/localhost.yml playbooks/ping.yml
 
   compose:
     name: compose file is valid

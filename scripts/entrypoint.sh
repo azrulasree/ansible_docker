@@ -51,6 +51,13 @@ SSHEOF
     fi
 fi
 
+# ---------------------------------------------------------------- ansible home
+# ansible and ansible-galaxy need a writable ~/.ansible/tmp and ~/.ansible/cp.
+# The image creates them; re-assert here so a recreated home or an unusual uid
+# cannot turn a deploy into "Unable to create local directories".
+install -d -m 700 "$HOME/.ansible/tmp" "$HOME/.ansible/cp" 2>/dev/null \
+    || log "could not create $HOME/.ansible directories (ansible may fail)"
+
 # ---------------------------------------------------------------- vault
 if [ -n "${VAULT_PASSWORD_FILE:-}" ] && [ ! -f "${VAULT_PASSWORD_FILE}" ]; then
     log "note: VAULT_PASSWORD_FILE=${VAULT_PASSWORD_FILE} not present (vault-encrypted vars will fail)"
