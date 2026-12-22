@@ -7,22 +7,34 @@
   connection: local
   gather_facts: false
   tasks:
+    # Do not register into `ansible_version`: that is a magic variable holding the
+    # running ansible-core version, and the registered result would be shadowed by
+    # it ("'dict object' has no attribute 'stdout_lines'"). Anything beginning with
+    # ansible_ is reserved; CI checks this for us.
     - name: Collect versions
       ansible.builtin.command: ansible --version
-      register: ansible_version
+      register: ctl_version
       changed_when: false
 
     - name: Collect installed collections
       ansible.builtin.command: ansible-galaxy collection list --format json
-      register: galaxy
+      register: ctl_collections
       changed_when: false
 
     - name: Report
       ansible.builtin.debug:
         msg:
-          - "{{ (ansible_version.stdout_lines | first) }}"
+          - "{{ ctl_version.stdout_lines | first }}"
           - "inventory: {{ ansible_inventory_sources | default(['?']) | join(', ') }}"
-          - "collections installed: {{ (galaxy.stdout | from_json).values() | flatten | length }}"
+          # `collection list --format json` is {install_path: {namespace.name: version}},
+          # so count per path. Deliberately plain Jinja: `.values() | flatten` looks
+          # reasonable but quietly returns the dict-view untouched, which counts the
+          # install paths instead of the collections.
+          - >-
+            collections:
+            {% for path, cols in (ctl_collections.stdout | from_json).items() %}
+            {{ cols | length }} in {{ path }}{% if not loop.last %};{% endif %}
+            {% endfor %}
 
 - name: Reachability - Linux servers
   hosts: linux_servers

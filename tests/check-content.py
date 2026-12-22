@@ -44,7 +44,25 @@ problems: list[str] = []
 modules: set[str] = set()
 # flow-control actions that are valid in a task but have no ansible-doc entry
 UNDOCUMENTED = {"ansible.builtin.meta"}
+# Ansible magic variables. `register:` or `set_fact:` of one of these names is
+# shadowed by the real thing, so the variable silently holds something else. The
+# bug this catches is quiet: ping.yml registered into ansible_version and only
+# failed two tasks later, far from the cause.
+MAGIC_VARS = {
+    "ansible_version", "ansible_check_mode", "ansible_diff_mode", "ansible_facts",
+    "ansible_limit", "ansible_loop_var", "ansible_parent_list_loop", "ansible_run_tags",
+    "ansible_search_path", "ansible_task", "environment", "failed_when_result",
+    "groups", "hostvars", "inventory_dir", "inventory_file", "inventory_hostname",
+    "inventory_hostname_short", "omit", "play_hosts", "role_names",
+}
 LIST_MODULES = "--list-modules" in sys.argv
+
+
+def check_var_name(where: str, how: str, name: str) -> None:
+    if name in MAGIC_VARS:
+        problems.append(f"{where}: {how} '{name}' shadows an Ansible magic variable")
+    elif name.startswith("ansible_"):
+        problems.append(f"{where}: {how} '{name}' uses the reserved ansible_ prefix")
 
 
 def info(msg: str) -> None:
@@ -81,6 +99,13 @@ def check_tasks(where: str, tasks, base: str, handlers_text: str | None) -> None
             problems.append(f"{where}: use the fully qualified module name, got '{mod}'")
         elif mod not in UNDOCUMENTED:
             modules.add(mod)
+        reg = task.get("register")
+        if isinstance(reg, str):
+            check_var_name(where, "register", reg)
+        facts = task.get("ansible.builtin.set_fact") or task.get("set_fact")
+        if isinstance(facts, dict):
+            for name in facts:
+                check_var_name(where, "set_fact", name)
         args = task[mod]
         if not isinstance(args, dict):
             args = {"_raw": args} if args is not None else {}
