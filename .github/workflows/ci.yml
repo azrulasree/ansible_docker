@@ -3,8 +3,9 @@ name: ci
 # What a stranger cloning this repo must be able to trust:
 #   content  - the Ansible content parses, lints and cross-references cleanly
 #   watcher  - the pull -> filter -> deploy -> status loop behaves as documented
-#   image    - the Dockerfile actually builds on a clean machine
+#   image    - the Dockerfile actually builds and can run a playbook
 #   compose  - docker-compose.yml is valid for the Compose spec
+#   e2e      - a real control node in real containers deploys a pushed commit
 
 on:
   push:
@@ -116,3 +117,28 @@ jobs:
         run: |
           cp docker-compose.override.example.yml docker-compose.override.yml
           docker compose config -q
+
+  # Everything above checks parts. This is the promise itself, run against real
+  # containers: commits pushed to a throwaway origin get pulled, linted and
+  # deployed by the running control node, with no human and no device involved.
+  e2e:
+    name: a push really does auto-deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: local/ansible-control:1
+          load: true
+          cache-from: type=gha,scope=ansible-control
+          cache-to: type=gha,scope=ansible-control,mode=max
+          provenance: false
+      - name: run the control node and push commits at it
+        run: bash tests/e2e-compose.sh
+      - name: keep the container logs when it fails
+        if: failure()
+        run: |
+          docker compose ps || true
+          docker compose logs --tail=120 || true

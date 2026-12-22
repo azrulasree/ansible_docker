@@ -23,7 +23,7 @@ CHECKFLAG = $(if $(filter 1 true yes on,$(CHECK)),--check --diff,)
 ENSURE = $(COMPOSE) up -d control >/dev/null &&
 
 .PHONY: help init build up down restart ps logs poll status shell \
-        ping run adhoc check lint content syntax smoke test deploy force \
+        ping run adhoc check lint content syntax smoke test e2e deploy force \
         pull push commit diff remote known-hosts freeze \
         key vaultpass vault-new vault-edit vault-view \
         backup backups-list clean
@@ -82,6 +82,9 @@ smoke: ## prove the container works with zero remote targets
 
 test: ## exercise the watcher logic on the host (no docker, no devices touched)
  bash tests/watcher-sandbox.sh
+
+e2e: ## real containers + a real push, and the deploy is read back from ./backups
+ bash tests/e2e-compose.sh
 
 # --------------------------------------------------------------- deploy
 deploy: ## run the deploy hook immediately (same code path the watcher uses)

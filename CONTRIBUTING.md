@@ -12,17 +12,21 @@ make help               # every operator command
 You do not need Ansible, Python or an SSH key on your host to work on this. The
 tooling lives in the image; your host needs Docker, git and bash.
 
-## The three checks before a pull request
+## The checks before a pull request
 
 ```bash
 bash tests/watcher-sandbox.sh   # the deploy loop, against a throwaway git repo
 python3 tests/check-content.py  # playbooks, roles, templates, handlers, group_vars
 make lint                       # ansible-lint, the same gate the deployer uses
+bash tests/e2e-compose.sh       # real containers: push -> pulled -> linted -> deployed
 ```
 
-All three are cheap and run in CI on every push, so nothing is wasted by letting
-CI catch it. `tests/watcher-sandbox.sh` never invokes real Ansible or touches a
-device: `ansible-playbook` and `ansible-lint` are shimmed.
+The first three are cheap and run in CI on every push, so nothing is wasted by
+letting CI catch it. `tests/watcher-sandbox.sh` never invokes real Ansible or
+touches a device: `ansible-playbook` and `ansible-lint` are shimmed.
+`tests/e2e-compose.sh` is the opposite - it uses the real image and the real
+`ansible-playbook`, against a git origin it creates in a temp directory, and is the
+slowest check here (a few minutes, mostly building).
 
 ## Where to put things
 

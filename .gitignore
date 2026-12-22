@@ -21,6 +21,11 @@ backups/*
 !backups/.gitkeep
 *.retry
 
+# local compose additions (the committed template is the .example file). Left
+# tracked, this would show up as uncommitted content in the control node's own
+# checkout, which is exactly what the watcher is watching for.
+docker-compose.override.yml
+
 # python
 __pycache__/
 *.pyc

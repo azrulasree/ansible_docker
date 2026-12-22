@@ -296,9 +296,24 @@ make content    # tests/check-content.py: references, handlers, templates, group
 make lint       # ansible-lint, the same gate the deployer applies before running
 ```
 
-CI runs all three plus a clean `docker build` and a `docker compose config`
-validation on every push and pull request, so a fresh clone is either known-good or
-visibly red.
+And one that needs docker but no devices, because the sandbox shims
+`ansible-playbook` while this one does not:
+
+```bash
+make e2e        # real containers, a real git origin, commits pushed at a running
+                # control node; the deploy is read back from ./backups
+```
+
+`make e2e` starts the stack against a throwaway origin, then proves the four
+behaviours that matter: a content commit is pulled, linted and deployed on its own;
+the deployed commit is the one that was pushed; a README-only commit is pulled but
+deliberately *not* deployed; and a playbook that fails `ansible-lint` is refused,
+leaving the last good state in place.
+
+CI runs all of the above on every push and pull request - content lint and
+module existence, the 54-check sandbox, a clean `docker build` plus a playbook run
+inside the built image, `docker compose config`, and the end-to-end deploy - so a
+fresh clone is either known-good or visibly red.
 
 ## 11. Worth knowing before this goes to production
 
@@ -314,13 +329,14 @@ visibly red.
 
 ## 12. Contributing and license
 
-Clone it, run the three checks, send a pull request:
+Clone it, run the checks, send a pull request:
 
 ```bash
 ./bootstrap.sh                       # only if you have not already
 bash tests/watcher-sandbox.sh        # ALL-PASS
 python3 tests/check-content.py       # no cross-reference problems
 make lint                            # ansible-lint clean
+bash tests/e2e-compose.sh            # E2E-PASS: a push really does deploy (needs docker)
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says where each kind of change belongs and what
