@@ -90,9 +90,10 @@ Give the public key to what you manage, then prove reachability:
 cat secrets/ssh/id_ed25519.pub
 #   Linux:           ssh-copy-id -i secrets/ssh/id_ed25519.pub ansible@10.10.10.11
 #   Cisco/Junos/EOS: add it to the device, or use vault'd passwords (below)
-#   git host:        deploy key with write access, so `make push` works from the container
+#   git host:        a read-only deploy key is enough for the poller; grant
+#                    write only if `make push` should run inside the container
 
-make ping                 # ansible ping + netcommon cli_ping against every inventory host
+make ping                 # self-test, then ping + a read-only show per host
 ```
 
 ## 2. The daily loop
